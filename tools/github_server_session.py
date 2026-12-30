@@ -88,7 +88,7 @@ def main():
         )
         print("Minecraft server process started. This runner is not publicly reachable by players.")
         try:
-            time.sleep(6 * 60 * 60)
+            time.sleep(5 * 60 * 60 + 30 * 60)
         finally:
             if process.poll() is None:
                 process.stdin.write("stop\n")
