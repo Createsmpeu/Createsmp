@@ -23,6 +23,8 @@ Yerel Windows alternatifi: [prepare-server.bat](../tools/prepare-server.bat) ve 
 
 NeoForge 21.1.268 seçimi, kaynak JAR metadata'sındaki en yüksek minimum NeoForge bağımlılığının (21.1.265) üzerindedir.
 
+İstemci tarafı olarak ayrılan dosyaların tam listesi: [server-client-only.md](server-client-only.md).
+
 ## Sunucuyu başlatma
 
 1. Sunucu paketini çıkarın.
