@@ -1,0 +1,19 @@
+# Minecraft runtime data
+server/world/
+server/world_nether/
+server/world_the_end/
+server/logs/
+server/crash-reports/
+server/*.log
+
+# Local-only settings and secrets
+.env
+.env.*
+*.pem
+*.key
+id_rsa
+id_ed25519
+
+# Local tooling
+.DS_Store
+Thumbs.db
