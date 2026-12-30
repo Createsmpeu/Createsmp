@@ -27,27 +27,27 @@ jobs:
       - name: Package the server folder
         shell: pwsh
         run: |
-          Compress-Archive -Path "tools/CreateSMP-Server-Pack/*" -DestinationPath "CreateSMP-Server-Pack-v1.0.0.zip" -CompressionLevel NoCompression
+          Compress-Archive -Path "tools/CreateSMP-Server-Pack/*" -DestinationPath "CreateSMP-Server-Pack-v1.0.1.zip" -CompressionLevel NoCompression
 
       - name: Upload server pack artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CreateSMP-Server-Pack-v1.0.0
-          path: CreateSMP-Server-Pack-v1.0.0.zip
+          name: CreateSMP-Server-Pack-v1.0.1
+          path: CreateSMP-Server-Pack-v1.0.1.zip
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish server pack as a GitHub Release
         uses: softprops/action-gh-release@v3.1.1
         with:
-          tag_name: server-pack-v1.0.0
-          name: Create SMP Server Pack 1.0.0
+          tag_name: server-pack-v1.0.1
+          name: Create SMP Server Pack 1.0.1
           target_commitish: main
           body: |
             Create SMP dedicated server pack.
             Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21.
-            This package is prepared from the published client modpack and has not yet been boot-tested in a live dedicated-server runtime.
+            This package is prepared from the published client modpack and excludes the WaterMedia and McQoy client/server incompatibilities identified in the first boot log. The complete modpack still requires another dedicated-server boot test.
             GitHub Releases stores the files; it does not host the running Minecraft server.
-          files: CreateSMP-Server-Pack-v1.0.0.zip
+          files: CreateSMP-Server-Pack-v1.0.1.zip
           fail_on_unmatched_files: true
           overwrite_files: true
