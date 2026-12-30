@@ -1,22 +1,39 @@
-# Create SMP sunucu hazırlığı
+# Create SMP sunucu paketi
 
-## Mevcut durum
+Windows kurulum aracı:
+- [prepare-server.bat](../tools/prepare-server.bat)
+- [prepare-server.ps1](../tools/prepare-server.ps1)
+- [Kurulum aracı açıklaması](../tools/README.md)
 
-Henüz doğrulanmış/çalıştırılabilir bir NeoForge sunucu paketi bu depoda bulunmuyor. İncelenen `createsmp.zip`, istemci modpack klasörü içeriyor; sunucu dosyası olarak kabul edilmemelidir.
+## Teknik temel
 
-## Yapılacak işler
+- Minecraft: 1.21.1
+- Java: 21
+- NeoForge: 21.1.268
+- Kaynak istemci modpack'i: GitHub Release modpack-v1.0.1
+- Kaynak arşiv: 116 mod JAR'ı
+- Sunucu için aday JAR'lar: 103
+- Sunucudan çıkarılan istemciye özel JAR'lar: 13
 
-1. Minecraft 1.21.1 için kullanılacak NeoForge sunucu build numarasını belirlemek.
-2. Modların her birini istemci, sunucu veya iki taraflı olarak sınıflandırmak.
-3. Sunucuya uygun modları ve gerekli bağımlılıklarını belirlemek; istemciye özel modları sunucu listesinden çıkarmak.
-4. `config/` dosyalarını kontrol edip sunucu yapılandırmalarını hazırlamak.
-5. Sunucuyu ayrı bir makinede/hosting ortamında başlatıp test etmek.
-6. Oyuncular için aynı sürümlerle bir istemci modpack'i yayımlamak.
+NeoForge 21.1.268 seçimi, kaynak JAR metadata'sındaki en yüksek minimum NeoForge bağımlılığının (21.1.265) üzerindedir.
 
-## GitHub sınırı
+## Windows kurulumu
 
-GitHub Actions iş akışları otomasyon/test ve paketleme için kullanılabilir; ancak GitHub-hosted bir iş en fazla 6 saat çalışır. Bu nedenle Actions, 7/24 Minecraft sunucusu olarak kullanılamaz. Oyuncuların bağlanabilmesi için Minecraft sürecini çalıştıran ayrı ve sürekli açık bir hosting/makine gerekir.
+1. 64-bit Java 21 kurun.
+2. Bu depoyu ZIP olarak indirip çıkarın veya tools klasöründeki iki dosyayı aynı klasöre indirin.
+3. prepare-server.bat dosyasını çalıştırın.
+4. Araç GitHub Release ZIP'ini indirecek, SHA-256 değerini doğrulayacak, istemciye özel modları ayıklayacak, yapılandırmaları kopyalayacak ve NeoForge sunucusunu kuracaktır.
+5. Oluşan CreateSMP-Server-Pack klasöründe run.bat dosyasını bir kez çalıştırın.
+6. Minecraft EULA metnini okuyun; kabul ediyorsanız eula.txt içindeki eula=false değerini elle eula=true yapın.
+7. server.properties.example içindeki ayarları server.properties dosyasına uygulayın.
+8. start-server.bat dosyasını kullanın.
 
-## Gizlilik
+## İstemci modları
 
-Gerçek sunucu IP'si, SSH özel anahtarı, erişim token'ı, parola veya gizli dosyalar bu depoya commit edilmemelidir.
+Sunucudan çıkarılan istemci modları, oyuncuların kendi bilgisayarlarındaki modpack'te kalabilir. Kaynak istemci modpack'i değişmedi.
+
+## Test ve hosting sınırı
+
+Bu araç sunucu dosyalarını hazırlama ve NeoForge'u kurma adımlarını otomatikleştirir; gerçek bir dedicated-server açılış testi yapılmış değildir. İlk açılışta çökme olursa logs/latest.log ve crash report incelenmelidir.
+
+GitHub depo ve Release dosyalarını saklar; GitHub Actions 7/24 Minecraft sunucusu değildir. Oyuncuların bağlanabilmesi için sürekli açık bir bilgisayar veya ayrı bir oyun sunucusu hosting hizmeti gerekir.
