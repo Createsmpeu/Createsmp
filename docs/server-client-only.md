@@ -1,6 +1,6 @@
 # Sunucudan çıkarılan istemci modları
 
-Bu 13 JAR, yalnızca oyuncunun oyun istemcisinde görsel, arayüz, ses veya performans işlevi sundukları için dedicated-server paketine alınmaz. Oyuncuların istemci modpack'inde kalırlar.
+Bu 16 JAR, yalnızca oyuncunun oyun istemcisinde görsel, arayüz, ses veya performans işlevi sundukları için dedicated-server paketine alınmaz. Oyuncuların istemci modpack'inde kalırlar.
 
 | Dosya | Neden sunucudan çıkarıldı |
 |---|---|
@@ -20,5 +20,7 @@ Bu 13 JAR, yalnızca oyuncunun oyun istemcisinde görsel, arayüz, ses veya perf
 
 ## Önemli
 
-Bu ayrım dosya adları ve mod projelerinin yayımlanmış desteklenen ortam bilgileri temelinde yapılmıştır. Geriye kalan 103 JAR sunucu için adaydır; hepsinin dedicated-server üzerinde sorunsuz açıldığını kanıtlamaz. Gerçek uyumluluk ilk sunucu başlangıcında kontrol edilmeli, hata olursa latest.log ve crash report incelenmelidir.
+Bu ayrım dosya adları ve mod projelerinin yayımlanmış desteklenen ortam bilgileri temelinde yapılmıştır. Geriye kalan 100 JAR sunucu için adaydır; hepsinin dedicated-server üzerinde sorunsuz açıldığını kanıtlamaz. Gerçek uyumluluk ilk sunucu başlangıcında kontrol edilmeli, hata olursa latest.log ve crash report incelenmelidir.
 | watermedia_youtube_plugin-2.1.2.jar | WATERMEDIA YouTube platform extension; client-side only. |
+| watermedia-2.1.37.jar | WATERMedia mod explicitly refuses dedicated-server startup; keep it on client only. |
+| mcqoy-0.4.1+neo-1.21.jar | Loads Minecraft client GUI Screen on a dedicated server; client-only. |
