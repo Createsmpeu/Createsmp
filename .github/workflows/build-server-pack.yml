@@ -38,7 +38,7 @@ jobs:
           retention-days: 14
 
       - name: Publish server pack as a GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3.1.1
         with:
           tag_name: server-pack-v1.0.0
           name: Create SMP Server Pack 1.0.0
