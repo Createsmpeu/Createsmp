@@ -18,8 +18,8 @@ Yerel Windows alternatifi: [prepare-server.bat](../tools/prepare-server.bat) ve 
 - NeoForge: 21.1.268
 - Kaynak istemci modpack'i: GitHub Release modpack-v1.0.1
 - Kaynak arşiv: 116 mod JAR'ı
-- Sunucu için aday JAR'lar: 103
-- Sunucudan çıkarılan istemciye özel JAR'lar: 13
+- Sunucu için aday JAR'lar: 102
+- Sunucudan çıkarılan istemciye özel JAR'lar: 14
 
 NeoForge 21.1.268 seçimi, kaynak JAR metadata'sındaki en yüksek minimum NeoForge bağımlılığının (21.1.265) üzerindedir.
 
