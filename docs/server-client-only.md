@@ -21,3 +21,4 @@ Bu 13 JAR, yalnızca oyuncunun oyun istemcisinde görsel, arayüz, ses veya perf
 ## Önemli
 
 Bu ayrım dosya adları ve mod projelerinin yayımlanmış desteklenen ortam bilgileri temelinde yapılmıştır. Geriye kalan 103 JAR sunucu için adaydır; hepsinin dedicated-server üzerinde sorunsuz açıldığını kanıtlamaz. Gerçek uyumluluk ilk sunucu başlangıcında kontrol edilmeli, hata olursa latest.log ve crash report incelenmelidir.
+| watermedia_youtube_plugin-2.1.2.jar | WATERMEDIA YouTube platform extension; client-side only. |
