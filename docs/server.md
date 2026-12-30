@@ -5,7 +5,7 @@
 1. Bu depoda **Actions** sekmesini açın.
 2. **Build Create SMP server pack** iş akışını seçin.
 3. **Run workflow** düğmesine basın.
-4. Tamamlanan çalıştırmayı açın ve **Artifacts** bölümünden CreateSMP-Server-Pack-v1.0.0.zip dosyasını indirin.
+4. Tamamlanan çalıştırmayı açın ve **Artifacts** bölümünden CreateSMP-Server-Pack-v1.0.1.zip dosyasını indirin.
 
 İş akışı, modpack-v1.0.1 sürümünü indirip SHA-256 değerini doğrular; istemciye özel modları ayıklar; sunucu yapılandırmalarını kopyalar ve NeoForge sunucu dosyalarını kurar.
 
@@ -18,12 +18,12 @@ Yerel Windows alternatifi: [prepare-server.bat](../tools/prepare-server.bat) ve 
 - NeoForge: 21.1.268
 - Kaynak istemci modpack'i: GitHub Release modpack-v1.0.1
 - Kaynak arşiv: 116 mod JAR'ı
-- Sunucu için aday JAR'lar: 102
-- Sunucudan çıkarılan istemciye özel JAR'lar: 14
+- Sunucu için aday JAR'lar: 100
+- Sunucudan çıkarılan istemciye özel JAR'lar: 16
 
 NeoForge 21.1.268 seçimi, kaynak JAR metadata'sındaki en yüksek minimum NeoForge bağımlılığının (21.1.265) üzerindedir.
 
-İstemci tarafı olarak ayrılan dosyaların tam listesi: [server-client-only.md](server-client-only.md).
+Logda sunucuyu durdurduğu doğrulanan WaterMedia ve McQoy da istemci tarafına ayrılmıştır. İstemci tarafı olarak ayrılan dosyaların tam listesi: [server-client-only.md](server-client-only.md).
 
 ## Sunucuyu başlatma
 
@@ -42,6 +42,6 @@ Sunucudan çıkarılan istemci modları oyuncuların kendi bilgisayarlarındaki 
 
 ## Test ve hosting sınırı
 
-Bu iş akışı sunucu paketini derler ve dosya olarak sunar; gerçek bir dedicated-server açılış testi yapılmış değildir. İlk açılışta çökme olursa logs/latest.log ve crash report incelenmelidir.
+v1.0.1 paketi ilk açılış logunda tespit edilen WaterMedia ve McQoy sorunlarını düzeltir. Kalan modlar için yeni bir dedicated-server açılış testi gerekir. İlk açılışta çökme olursa logs/latest.log ve crash report incelenmelidir.
 
 GitHub depo, Release ve Actions artifacts dosyalarını saklar; GitHub Actions 7/24 Minecraft sunucusu değildir. Oyuncuların bağlanabilmesi için sürekli açık bir bilgisayar veya ayrı bir oyun sunucusu hosting hizmeti gerekir. İş akışı artifact'ı 14 gün saklanır.
