@@ -12,7 +12,14 @@ Minecraft 1.21.1 · NeoForge
 
 ## Sunucu paketi hazırlama
 
-Windows için [sunucu hazırlama aracını](tools/README.md) kullanın. Araç, modpack'i indirip sunucuya uygun klasör oluşturur ve NeoForge 21.1.268 kurar.
+GitHub üzerinden sunucu paketini derlemek için:
+
+1. Depoda **Actions** sekmesini açın.
+2. **Build Create SMP server pack** iş akışını seçin.
+3. **Run workflow** düğmesine basın.
+4. İşlem tamamlanınca çalıştırma sayfasının **Artifacts** bölümünden CreateSMP-Server-Pack-v1.0.0.zip dosyasını indirin.
+
+Ayrıca Windows'ta yerel hazırlama aracı: [tools/README.md](tools/README.md).
 
 Ayrıntılar: [docs/server.md](docs/server.md)
 
