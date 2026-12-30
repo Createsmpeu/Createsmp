@@ -19,7 +19,8 @@ $ClientOnlyMods = @(
   "SimpleRPC-4.1.4.jar",
   "skinlayers3d-neoforge-1.11.4-mc1.21.1.jar",
   "sodium-extra-neoforge-0.9.5+mc1.21.1.jar",
-  "sodium-neoforge-0.8.13+mc1.21.1.jar"
+  "sodium-neoforge-0.8.13+mc1.21.1.jar",
+  "watermedia_youtube_plugin-2.1.2.jar"
 )
 
 $ToolDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -84,8 +85,8 @@ $ServerMods = @($AllMods | Where-Object { $ClientOnlyMods -notcontains $_.Name }
 foreach ($Mod in $ServerMods) {
   Copy-Item -LiteralPath $Mod.FullName -Destination (Join-Path $ServerDir "mods")
 }
-if ($ServerMods.Count -ne 103) {
-  throw "Expected 103 server mod candidates after filtering, found $($ServerMods.Count)."
+if ($ServerMods.Count -ne 102) {
+  throw "Expected 102 server mod candidates after filtering, found $($ServerMods.Count)."
 }
 
 $ConfigCopied = 0
