@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-server-pack:
@@ -36,3 +36,18 @@ jobs:
           path: CreateSMP-Server-Pack-v1.0.0.zip
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish server pack as a GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: server-pack-v1.0.0
+          name: Create SMP Server Pack 1.0.0
+          target_commitish: main
+          body: |
+            Create SMP dedicated server pack.
+            Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21.
+            This package is prepared from the published client modpack and has not yet been boot-tested in a live dedicated-server runtime.
+            GitHub Releases stores the files; it does not host the running Minecraft server.
+          files: CreateSMP-Server-Pack-v1.0.0.zip
+          fail_on_unmatched_files: true
+          overwrite_files: true
