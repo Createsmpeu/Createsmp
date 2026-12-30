@@ -17,7 +17,7 @@ GitHub üzerinden sunucu paketini derlemek için:
 1. Depoda **Actions** sekmesini açın.
 2. **Build Create SMP server pack** iş akışını seçin.
 3. **Run workflow** düğmesine basın.
-4. İşlem tamamlanınca [Releases](https://github.com/Createsmpeu/Createsmp/releases/tag/server-pack-v1.0.0) sayfasında sunucu paketinin yayımlandığını kontrol edin. Gerekirse çalıştırma sayfasındaki **Artifacts** bölümünden de ZIP'i indirebilirsiniz.
+4. İşlem tamamlanınca [Releases](https://github.com/Createsmpeu/Createsmp/releases/tag/server-pack-v1.0.1) sayfasında sunucu paketinin yayımlandığını kontrol edin. Gerekirse çalıştırma sayfasındaki **Artifacts** bölümünden de ZIP'i indirebilirsiniz.
 
 Ayrıca Windows'ta yerel hazırlama aracı: [tools/README.md](tools/README.md).
 
