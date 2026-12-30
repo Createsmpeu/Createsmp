@@ -1,0 +1,104 @@
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+from google.oauth2 import service_account
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = ROOT / "tools" / "CreateSMP-Server-Pack"
+BACKUP_NAME = "CreateSMP-world-backup.zip"
+FOLDER_ID = os.environ["GDRIVE_FOLDER_ID"]
+CREDS_JSON = os.environ["GDRIVE_SERVICE_ACCOUNT_JSON"]
+
+def drive_service():
+    info = json.loads(CREDS_JSON)
+    creds = service_account.Credentials.from_service_account_info(
+        info, scopes=["https://www.googleapis.com/auth/drive"]
+    )
+    return build("drive", "v3", credentials=creds, cache_discovery=False)
+
+def restore_world(service):
+    query = f"'{FOLDER_ID}' in parents and name = '{BACKUP_NAME}' and trashed = false"
+    result = service.files().list(
+        q=query, orderBy="modifiedTime desc", pageSize=1,
+        fields="files(id,name,modifiedTime)"
+    ).execute()
+    files = result.get("files", [])
+    if not files:
+        print("No previous world backup found; a new world will be created.")
+        return
+    file_id = files[0]["id"]
+    target = ROOT / BACKUP_NAME
+    request = service.files().get_media(fileId=file_id)
+    with io.FileIO(target, "wb") as output:
+        downloader = MediaIoBaseDownload(output, request)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+    with zipfile.ZipFile(target) as archive:
+        archive.extractall(SERVER)
+    target.unlink()
+    print(f"Restored backup: {files[0]['modifiedTime']}")
+
+def backup_world(service):
+    world = SERVER / "world"
+    if not world.exists():
+        raise RuntimeError("The server world folder was not found; refusing to upload an empty backup.")
+    archive_path = ROOT / BACKUP_NAME
+    with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in SERVER.rglob("*"):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(SERVER)
+            if relative.parts and relative.parts[0] in {"logs", "libraries", "versions", "crash-reports"}:
+                continue
+            archive.write(path, relative.as_posix())
+    query = f"'{FOLDER_ID}' in parents and name = '{BACKUP_NAME}' and trashed = false"
+    existing = service.files().list(q=query, pageSize=20, fields="files(id)").execute().get("files", [])
+    media = MediaFileUpload(str(archive_path), mimetype="application/zip", resumable=True)
+    if existing:
+        service.files().update(fileId=existing[0]["id"], media_body=media).execute()
+    else:
+        service.files().create(
+            body={"name": BACKUP_NAME, "parents": [FOLDER_ID]},
+            media_body=media, fields="id"
+        ).execute()
+    archive_path.unlink()
+    print("World backup uploaded to Google Drive.")
+
+def main():
+    service = drive_service()
+    restore_world(service)
+    if not (SERVER / "run.bat").exists():
+        raise RuntimeError("NeoForge run.bat is missing. Server preparation did not finish.")
+    log = ROOT / "minecraft-server.log"
+    with log.open("w", encoding="utf-8") as output:
+        process = subprocess.Popen(
+            ["cmd", "/c", "run.bat", "nogui"],
+            cwd=SERVER, stdin=subprocess.PIPE, stdout=output,
+            stderr=subprocess.STDOUT, text=True
+        )
+        print("Minecraft server process started. This runner is not publicly reachable by players.")
+        try:
+            time.sleep(6 * 60 * 60)
+        finally:
+            if process.poll() is None:
+                process.stdin.write("stop\n")
+                process.stdin.flush()
+                try:
+                    process.wait(timeout=180)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+    backup_world(service)
+
+if __name__ == "__main__":
+    main()
