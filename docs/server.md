@@ -31,8 +31,8 @@ NeoForge 21.1.268 seçimi, kaynak JAR metadata'sındaki en yüksek minimum NeoFo
 2. 64-bit Java 21 kurulu olduğundan emin olun.
 3. Sunucu klasöründe run.bat dosyasını bir kez çalıştırın.
 4. Minecraft EULA metnini okuyun; kabul ediyorsanız eula.txt içindeki eula=false değerini elle eula=true yapın.
-5. server.properties.example içindeki ayarları server.properties dosyasına uygulayın.
-6. start-server.bat dosyasını kullanın.
+5. start-server.bat dosyasını çalıştırın; örnek server.properties dosyası otomatik kopyalanır.
+6. Sunucu konsoluna `whitelist add OYUNCU_ADI` yazarak oyuncuları izin listesine ekleyin.
 
 Başlangıç ayarları: whitelist açık, online-mode açık, varsayılan Java bağlantı portu TCP 25565. Simple Voice Chat kullanılıyorsa varsayılan UDP 24454 portunu da kontrol edin.
 
