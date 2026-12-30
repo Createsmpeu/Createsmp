@@ -5,6 +5,14 @@ server/world_the_end/
 server/logs/
 server/crash-reports/
 server/*.log
+server/eula.txt
+server/server.properties
+server/user_jvm_args.txt
+
+# Generated local server-pack data (do not commit large binary files)
+tools/CreateSMP-Downloads/
+tools/CreateSMP-Server-Pack/
+tools/neoforge-*-installer.jar
 
 # Local-only settings and secrets
 .env
