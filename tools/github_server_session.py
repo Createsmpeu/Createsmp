@@ -1,9 +1,7 @@
 import io
 import json
 import os
-import shutil
 import subprocess
-import sys
 import time
 import zipfile
 from pathlib import Path
@@ -17,6 +15,8 @@ SERVER = ROOT / "tools" / "CreateSMP-Server-Pack"
 BACKUP_NAME = "CreateSMP-world-backup.zip"
 FOLDER_ID = os.environ["GDRIVE_FOLDER_ID"]
 CREDS_JSON = os.environ["GDRIVE_SERVICE_ACCOUNT_JSON"]
+SESSION_SECONDS = 5 * 60 * 60 + 30 * 60
+
 
 def drive_service():
     info = json.loads(CREDS_JSON)
@@ -24,6 +24,7 @@ def drive_service():
         info, scopes=["https://www.googleapis.com/auth/drive"]
     )
     return build("drive", "v3", credentials=creds, cache_discovery=False)
+
 
 def restore_world(service):
     query = f"'{FOLDER_ID}' in parents and name = '{BACKUP_NAME}' and trashed = false"
@@ -48,24 +49,36 @@ def restore_world(service):
     target.unlink()
     print(f"Restored backup: {files[0]['modifiedTime']}")
 
+
 def backup_world(service):
     world = SERVER / "world"
     if not world.exists():
-        raise RuntimeError("The server world folder was not found; refusing to upload an empty backup.")
+        raise RuntimeError(
+            "The server world folder was not found; refusing to upload an empty backup. "
+            "Check minecraft-server.log for a startup error."
+        )
     archive_path = ROOT / BACKUP_NAME
     with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in SERVER.rglob("*"):
             if not path.is_file():
                 continue
             relative = path.relative_to(SERVER)
-            if relative.parts and relative.parts[0] in {"logs", "libraries", "versions", "crash-reports"}:
+            if relative.parts and relative.parts[0] in {
+                "logs", "libraries", "versions", "crash-reports"
+            }:
                 continue
             archive.write(path, relative.as_posix())
     query = f"'{FOLDER_ID}' in parents and name = '{BACKUP_NAME}' and trashed = false"
-    existing = service.files().list(q=query, pageSize=20, fields="files(id)").execute().get("files", [])
-    media = MediaFileUpload(str(archive_path), mimetype="application/zip", resumable=True)
+    existing = service.files().list(
+        q=query, pageSize=20, fields="files(id)"
+    ).execute().get("files", [])
+    media = MediaFileUpload(
+        str(archive_path), mimetype="application/zip", resumable=True
+    )
     if existing:
-        service.files().update(fileId=existing[0]["id"], media_body=media).execute()
+        service.files().update(
+            fileId=existing[0]["id"], media_body=media
+        ).execute()
     else:
         service.files().create(
             body={"name": BACKUP_NAME, "parents": [FOLDER_ID]},
@@ -74,21 +87,48 @@ def backup_world(service):
     archive_path.unlink()
     print("World backup uploaded to Google Drive.")
 
+
 def main():
     service = drive_service()
     restore_world(service)
+
     if not (SERVER / "run.bat").exists():
-        raise RuntimeError("NeoForge run.bat is missing. Server preparation did not finish.")
+        raise RuntimeError(
+            "NeoForge run.bat is missing. Server preparation did not finish."
+        )
+
+    # The user confirmed that they have read and accepted the Minecraft EULA.
+    (SERVER / "eula.txt").write_text(
+        "# Minecraft EULA accepted by the server owner. "
+        "See https://aka.ms/MinecraftEULA.\n"
+        "eula=true\n",
+        encoding="ascii",
+    )
+    print("Minecraft EULA acceptance file created.")
+
     log = ROOT / "minecraft-server.log"
     with log.open("w", encoding="utf-8") as output:
         process = subprocess.Popen(
             ["cmd", "/c", "run.bat", "nogui"],
-            cwd=SERVER, stdin=subprocess.PIPE, stdout=output,
-            stderr=subprocess.STDOUT, text=True
+            cwd=SERVER,
+            stdin=subprocess.PIPE,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            text=True,
         )
-        print("Minecraft server process started. This runner is not publicly reachable by players.")
+        print(
+            "Minecraft server process started. "
+            "This runner is not publicly reachable by players."
+        )
         try:
-            time.sleep(5 * 60 * 60 + 30 * 60)
+            deadline = time.monotonic() + SESSION_SECONDS
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError(
+                        "Minecraft server exited before the session finished. "
+                        "Check the uploaded minecraft-server.log artifact."
+                    )
+                time.sleep(min(30, max(1, deadline - time.monotonic())))
         finally:
             if process.poll() is None:
                 process.stdin.write("stop\n")
@@ -98,7 +138,9 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+
     backup_world(service)
+
 
 if __name__ == "__main__":
     main()
