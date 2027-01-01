@@ -35,6 +35,44 @@ jobs:
       - name: Install Google Drive libraries
         run: python -m pip install google-api-python-client google-auth
 
+      - name: Start Playit agent
+        shell: pwsh
+        env:
+          PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
+        run: |
+          $secret = $env:PLAYIT_SECRET.Trim()
+          if ([string]::IsNullOrWhiteSpace($secret)) {
+            throw "GitHub Actions secret PLAYIT_SECRET is missing. Add the fresh Playit agent SECRET_KEY under Settings > Secrets and variables > Actions."
+          }
+          if ($secret -notmatch '^[0-9a-fA-F]+$') {
+            throw "PLAYIT_SECRET does not look like a valid Playit secret key. Check the secret without sharing it."
+          }
+
+          $playitDir = Join-Path $env:LOCALAPPDATA "playit_gg"
+          New-Item -ItemType Directory -Path $playitDir -Force | Out-Null
+          $secretFile = Join-Path $playitDir "playit.toml"
+          Set-Content -LiteralPath $secretFile -Value $secret -NoNewline -Encoding ascii
+
+          $playitExe = Join-Path $env:RUNNER_TEMP "playit-windows-x86_64-signed.exe"
+          $playitUrl = "https://github.com/playit-cloud/playit-agent/releases/download/v2.1.1/playit-windows-x86_64-signed.exe"
+          Invoke-WebRequest -Uri $playitUrl -OutFile $playitExe
+
+          $expectedHash = "73839708c9d901dadc34689926cdefb5a32b7d4520110d37b037680eee5c94fc"
+          $actualHash = (Get-FileHash -LiteralPath $playitExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne $expectedHash) {
+            throw "Playit download SHA256 verification failed."
+          }
+
+          $stdoutLog = Join-Path $env:RUNNER_TEMP "playit-agent.log"
+          $stderrLog = Join-Path $env:RUNNER_TEMP "playit-agent-error.log"
+          $playitProcess = Start-Process -FilePath $playitExe -ArgumentList "--stdout" -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          Start-Sleep -Seconds 10
+          if ($playitProcess.HasExited) {
+            if (Test-Path $stderrLog) { Get-Content $stderrLog }
+            throw "Playit agent exited during startup. Check the Playit secret and log."
+          }
+          Write-Host "Playit agent process started (PID: $($playitProcess.Id))."
+
       - name: Restore, run for six hours, and back up world
         env:
           GDRIVE_TOKEN_JSON: ${{ secrets.GDRIVE_TOKEN_JSON }}
@@ -47,5 +85,16 @@ jobs:
         with:
           name: createsmp-server-log
           path: minecraft-server.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload Playit log for troubleshooting
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playit-agent-log
+          path: |
+            ${{ runner.temp }}/playit-agent.log
+            ${{ runner.temp }}/playit-agent-error.log
           if-no-files-found: ignore
           retention-days: 7
