@@ -39,6 +39,7 @@ jobs:
         shell: pwsh
         env:
           PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
+          PLAYIT_LOG: debug
         run: |
           [string]$secret = $env:PLAYIT_SECRET
           $secret = $secret.Trim()
@@ -78,12 +79,39 @@ jobs:
           }
 
           Write-Host "Playit daemon process is running (PID: $($playitProcess.Id))."
-          Write-Host "----- Playit daemon log -----"
-          if (Test-Path $daemonLog) {
-            Get-Content -LiteralPath $daemonLog -Tail 100
-          } else {
-            Write-Warning "Playit daemon has not written its log file yet."
+
+          $connected = $false
+          $deadline = (Get-Date).AddSeconds(90)
+          while ((Get-Date) -lt $deadline) {
+            $playitProcess.Refresh()
+            if ($playitProcess.HasExited) {
+              Write-Host "Playit daemon process exited while waiting for its connection."
+              break
+            }
+            if (Test-Path -LiteralPath $daemonLog) {
+              $logText = Get-Content -LiteralPath $daemonLog -Raw
+              if ($logText -match "playit connected; tunnels loaded") {
+                $connected = $true
+                break
+              }
+              if ($logText -match "Invalid secret|invalid secret|configured agent secret is no longer valid") {
+                break
+              }
+            }
+            Start-Sleep -Seconds 5
           }
+
+          Write-Host "----- Playit daemon log -----"
+          if (Test-Path -LiteralPath $daemonLog) {
+            Get-Content -LiteralPath $daemonLog -Tail 150
+          } else {
+            Write-Warning "Playit daemon has not written its log file."
+          }
+
+          if (-not $connected) {
+            throw "Playit daemon process started, but it did not confirm 'playit connected; tunnels loaded' within 90 seconds. Read the Playit daemon log above."
+          }
+          Write-Host "PLAYIT_CONNECTION_CONFIRMED: playit connected; tunnels loaded."
 
       - name: Restore, run for five and a half hours, and back up world
         env:
