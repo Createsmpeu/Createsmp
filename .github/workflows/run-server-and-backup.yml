@@ -41,90 +41,181 @@ jobs:
           PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
           PLAYIT_LOG: trace
         run: |
+          $diagLog = Join-Path $env:RUNNER_TEMP "playit-diagnostics.txt"
+          function Write-Diag {
+            param([string]$Message)
+            $line = "$(Get-Date -Format o) $Message"
+            Write-Host $line
+            Add-Content -LiteralPath $diagLog -Value $line -Encoding utf8
+          }
+
+          Write-Diag "===== Playit startup diagnostics ====="
+          Write-Diag "Runner OS: $([System.Runtime.InteropServices.RuntimeInformation]::OSDescription)"
+          Write-Diag "PowerShell: $($PSVersionTable.PSVersion)"
+          Write-Diag "Process architecture: $([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
+          Write-Diag "PLAYIT_LOG level requested: trace"
+
           [string]$secret = $env:PLAYIT_SECRET
           $secret = $secret.Trim()
           if ([string]::IsNullOrWhiteSpace($secret)) {
+            Write-Diag "ERROR: PLAYIT_SECRET is empty or missing."
             throw "GitHub Actions secret PLAYIT_SECRET is missing. Add the current Playit agent SECRET_KEY."
           }
           if ($secret -notmatch '^[0-9a-fA-F]+$') {
+            Write-Diag "ERROR: PLAYIT_SECRET contains characters outside hexadecimal format. Secret value was not printed."
             throw "PLAYIT_SECRET format is invalid. Check the GitHub secret without sharing it."
+          }
+          if (($secret.Length % 2) -ne 0) {
+            Write-Diag "ERROR: PLAYIT_SECRET has an odd number of hexadecimal characters; a valid hex byte sequence must have an even length."
+            throw "PLAYIT_SECRET has an invalid hexadecimal length. Check the GitHub secret without sharing it."
+          }
+          Write-Diag "PLAYIT_SECRET is present and hexadecimal-format validation passed. Secret value is intentionally not logged."
+
+          Write-Diag "Checking DNS resolution for api.playit.gg..."
+          try {
+            $dnsAddresses = @(Resolve-DnsName -Name "api.playit.gg" -Type A -ErrorAction Stop | Select-Object -ExpandProperty IPAddress -Unique)
+            Write-Diag "DNS api.playit.gg resolved to: $($dnsAddresses -join ', ')"
+          } catch {
+            Write-Diag "DNS lookup failed for api.playit.gg: $($_.Exception.Message)"
+          }
+
+          Write-Diag "Checking outbound TCP connectivity to api.playit.gg:443..."
+          try {
+            $tcpCheck = Test-NetConnection -ComputerName "api.playit.gg" -Port 443 -InformationLevel Detailed -WarningAction SilentlyContinue
+            Write-Diag "TCP test: RemoteAddress=$($tcpCheck.RemoteAddress); RemotePort=$($tcpCheck.RemotePort); TcpTestSucceeded=$($tcpCheck.TcpTestSucceeded)"
+          } catch {
+            Write-Diag "TCP connectivity test raised an error: $($_.Exception.Message)"
+          }
+
+          foreach ($proxyName in @("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")) {
+            $proxyValue = [Environment]::GetEnvironmentVariable($proxyName)
+            if ([string]::IsNullOrWhiteSpace($proxyValue)) {
+              Write-Diag "$proxyName configured: no"
+            } else {
+              Write-Diag "$proxyName configured: yes (value intentionally hidden)"
+            }
           }
 
           $playitExe = Join-Path $env:RUNNER_TEMP "playitd-windows-x86_64-signed.exe"
           $playitUrl = "https://github.com/playit-cloud/playit-agent/releases/download/v2.1.1/playitd-windows-x86_64-signed.exe"
-          Invoke-WebRequest -Uri $playitUrl -OutFile $playitExe
+          Write-Diag "Downloading official Playit daemon v2.1.1..."
+          Invoke-WebRequest -Uri $playitUrl -OutFile $playitExe -ErrorAction Stop
 
           $expectedHash = "7b39d362b045b929e93c52a389172bfc0f323c4e0578255854391a9478d0b636"
           $actualHash = (Get-FileHash -LiteralPath $playitExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $exeSize = (Get-Item -LiteralPath $playitExe).Length
+          Write-Diag "Downloaded daemon size: $exeSize bytes"
+          Write-Diag "Downloaded daemon SHA256: $actualHash"
           if ($actualHash -ne $expectedHash) {
+            Write-Diag "ERROR: Downloaded Playit daemon did not match the pinned SHA256."
             throw "Playit daemon download SHA256 verification failed."
           }
+          Write-Diag "Daemon SHA256 verification passed."
 
           $secretFile = Join-Path $env:RUNNER_TEMP "playit-secret.toml"
           Set-Content -LiteralPath $secretFile -Value $secret -NoNewline -Encoding ascii
+          $secretFileInfo = Get-Item -LiteralPath $secretFile
+          $secretFileBytes = [System.IO.File]::ReadAllBytes($secretFile)
+          Write-Diag "Secret file exists: $($secretFileInfo.Exists); bytes: $($secretFileInfo.Length); byte count matches secret character count: $($secretFileInfo.Length -eq $secret.Length)"
+          if ($secretFileBytes.Length -eq 0 -or $secretFileBytes.Length -ne $secret.Length) {
+            throw "Playit secret file validation failed. Secret content was not printed."
+          }
+          if ($secretFileBytes -contains 10 -or $secretFileBytes -contains 13) {
+            throw "Playit secret file unexpectedly contains a line ending. Secret content was not printed."
+          }
 
           $daemonLog = Join-Path $env:RUNNER_TEMP "playitd.log"
           $stdoutLog = Join-Path $env:RUNNER_TEMP "playit-agent.log"
           $stderrLog = Join-Path $env:RUNNER_TEMP "playit-agent-error.log"
+          Write-Diag "Starting Playit daemon with --platform-docker and secret file path (secret itself is not passed on the command line)."
           $playitProcess = Start-Process -FilePath $playitExe -ArgumentList @("--secret-path", $secretFile, "--platform-docker", "--log-path", $daemonLog) -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
 
           Start-Sleep -Seconds 20
           $playitProcess.Refresh()
           if ($playitProcess.HasExited) {
-            Write-Host "Playit daemon process exited during startup."
-            if (Test-Path $stderrLog) { Get-Content $stderrLog -Tail 100 }
-            if (Test-Path $stdoutLog) { Get-Content $stdoutLog -Tail 100 }
-            if (Test-Path $daemonLog) { Get-Content $daemonLog -Tail 100 }
-            throw "Playit daemon stopped during startup. Review the logs above."
+            Write-Diag "ERROR: Playit daemon exited during startup. Exit code: $($playitProcess.ExitCode)"
+            if (Test-Path -LiteralPath $stderrLog) { Get-Content -LiteralPath $stderrLog -Tail 150 }
+            if (Test-Path -LiteralPath $stdoutLog) { Get-Content -LiteralPath $stdoutLog -Tail 150 }
+            if (Test-Path -LiteralPath $daemonLog) { Get-Content -LiteralPath $daemonLog -Tail 300 }
+            throw "Playit daemon stopped during startup. Review the Playit diagnostic logs."
           }
 
-          Write-Host "Playit daemon process is running (PID: $($playitProcess.Id))."
-
+          Write-Diag "Playit daemon process is running. PID: $($playitProcess.Id)"
           $connected = $false
           $startedWaiting = Get-Date
-          $deadline = $startedWaiting.AddSeconds(240)
+          $deadline = $startedWaiting.AddSeconds(360)
           $lastProgress = 0
           while ((Get-Date) -lt $deadline) {
             $playitProcess.Refresh()
             if ($playitProcess.HasExited) {
-              Write-Host "Playit daemon process exited while waiting for its connection."
+              Write-Diag "ERROR: Playit daemon process exited while waiting. Exit code: $($playitProcess.ExitCode)"
               break
             }
             if (Test-Path -LiteralPath $daemonLog) {
               $logText = Get-Content -LiteralPath $daemonLog -Raw
               if ($logText -match "playit connected; tunnels loaded") {
                 $connected = $true
+                Write-Diag "SUCCESS: Playit confirmed that it connected and loaded tunnels."
                 break
               }
-              if ($logText -match "Invalid secret|invalid secret|configured agent secret is no longer valid") {
-                Write-Host "Playit reported that the configured agent secret is invalid."
+              if ($logText -match "configured agent secret is no longer valid|InvalidAgentKey|NoLongerValid|Invalid secret") {
+                Write-Diag "ERROR CLASSIFICATION: Playit appears to have rejected the configured agent secret."
                 break
+              }
+              if ($logText -match "agent limit|AgentDisabledOverLimit") {
+                Write-Diag "ERROR CLASSIFICATION: Playit account may have reached its agent limit."
               }
             }
             $elapsed = [int]((Get-Date) - $startedWaiting).TotalSeconds
             if ($elapsed -ge ($lastProgress + 30)) {
-              Write-Host "Still waiting for Playit connection confirmation ($elapsed/240 seconds)."
+              Write-Diag "Still waiting for Playit connection confirmation ($elapsed/360 seconds)."
               $lastProgress = $elapsed
             }
             Start-Sleep -Seconds 5
           }
 
-          Write-Host "----- Playit daemon log (last 300 lines) -----"
-          if (Test-Path -LiteralPath $daemonLog) {
-            Get-Content -LiteralPath $daemonLog -Tail 300
+          $playitProcess.Refresh()
+          if ($playitProcess.HasExited) {
+            Write-Diag "Final process state: exited; exit code: $($playitProcess.ExitCode)"
           } else {
-            Write-Warning "Playit daemon has not written its log file."
+            Write-Diag "Final process state: still running; PID: $($playitProcess.Id)"
           }
-          Write-Host "----- Playit stdout (last 100 lines) -----"
-          if (Test-Path -LiteralPath $stdoutLog) { Get-Content -LiteralPath $stdoutLog -Tail 100 }
-          Write-Host "----- Playit stderr (last 100 lines) -----"
-          if (Test-Path -LiteralPath $stderrLog) { Get-Content -LiteralPath $stderrLog -Tail 100 }
+
+          Write-Host "----- Playit diagnostic classification -----"
+          if (Test-Path -LiteralPath $daemonLog) {
+            $allPlayitLogs = Get-Content -LiteralPath $daemonLog -Raw
+            $errorPatterns = @(
+              "configured agent secret is no longer valid|InvalidAgentKey|NoLongerValid|Invalid secret",
+              "Could not reach the playit API|RequestError|api.playit.gg",
+              "Could not connect to playit tunnel servers|FailedToConnect|Timeout|timed out",
+              "Failed to load agent data|failed to start playit agent|ApiError|ApiFail",
+              "agent limit|AgentDisabledOverLimit"
+            )
+            foreach ($pattern in $errorPatterns) {
+              $matches = Select-String -Path $daemonLog -Pattern $pattern -AllMatches
+              if ($matches) {
+                Write-Diag "Matched diagnostic pattern [$pattern]: $($matches.Count) line(s)"
+                $matches | Select-Object -Last 20 | ForEach-Object { Write-Host $_.Line }
+              }
+            }
+            Write-Host "----- Full Playit daemon log tail (last 500 lines) -----"
+            Get-Content -LiteralPath $daemonLog -Tail 500
+          } else {
+            Write-Diag "WARNING: Playit daemon log file was not created."
+          }
+          Write-Host "----- Playit stdout (last 150 lines) -----"
+          if (Test-Path -LiteralPath $stdoutLog) { Get-Content -LiteralPath $stdoutLog -Tail 150 }
+          Write-Host "----- Playit stderr (last 150 lines) -----"
+          if (Test-Path -LiteralPath $stderrLog) { Get-Content -LiteralPath $stderrLog -Tail 150 }
+          Write-Host "----- Playit network/startup diagnostics -----"
+          if (Test-Path -LiteralPath $diagLog) { Get-Content -LiteralPath $diagLog -Tail 250 }
 
           if (-not $connected) {
-            throw "Playit daemon process started, but it did not confirm 'playit connected; tunnels loaded' within 240 seconds. Review the detailed Playit daemon, stdout, and stderr logs above."
+            Write-Diag "RESULT: Playit connection was not confirmed within 360 seconds. Complete logs will be uploaded as an artifact."
+            throw "Playit daemon did not confirm 'playit connected; tunnels loaded' within 360 seconds. Review the Playit diagnostic output and artifact."
           }
+          Write-Diag "RESULT: Playit connection confirmed successfully."
           Write-Host "PLAYIT_CONNECTION_CONFIRMED: playit connected; tunnels loaded."
-
       - name: Restore, run for five and a half hours, and back up world
         env:
           GDRIVE_TOKEN_JSON: ${{ secrets.GDRIVE_TOKEN_JSON }}
@@ -141,16 +232,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Check Playit daemon log
+      - name: Check Playit daemon and network diagnostics
         if: always()
         shell: pwsh
         run: |
+          $diagLog = Join-Path $env:RUNNER_TEMP "playit-diagnostics.txt"
           $daemonLog = Join-Path $env:RUNNER_TEMP "playitd.log"
+          $stdoutLog = Join-Path $env:RUNNER_TEMP "playit-agent.log"
+          $stderrLog = Join-Path $env:RUNNER_TEMP "playit-agent-error.log"
+
+          Write-Host "===== Saved Playit network/startup diagnostics ====="
+          if (Test-Path -LiteralPath $diagLog) { Get-Content -LiteralPath $diagLog -Tail 300 } else { Write-Warning "No Playit diagnostic summary was created." }
+
+          Write-Host "===== Playit daemon log tail ====="
           if (Test-Path -LiteralPath $daemonLog) {
-            Get-Content -LiteralPath $daemonLog -Tail 150
+            Get-Content -LiteralPath $daemonLog -Tail 500
           } else {
             Write-Warning "Playit daemon log was not created."
           }
+
+          Write-Host "===== Playit stdout/stderr ====="
+          if (Test-Path -LiteralPath $stdoutLog) { Get-Content -LiteralPath $stdoutLog -Tail 150 }
+          if (Test-Path -LiteralPath $stderrLog) { Get-Content -LiteralPath $stderrLog -Tail 150 }
 
       - name: Upload Playit log for troubleshooting
         if: always()
@@ -161,5 +264,6 @@ jobs:
             ${{ runner.temp }}/playit-agent.log
             ${{ runner.temp }}/playit-agent-error.log
             ${{ runner.temp }}/playitd.log
+            ${{ runner.temp }}/playit-diagnostics.txt
           if-no-files-found: ignore
           retention-days: 7
