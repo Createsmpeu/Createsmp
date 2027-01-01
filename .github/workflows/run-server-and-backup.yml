@@ -103,6 +103,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Copy Playit daemon log
+        if: always()
+        shell: pwsh
+        run: |
+          $sourceLog = Join-Path $env:LOCALAPPDATA "playit_gg\logs\playitd.log"
+          $targetLog = Join-Path $env:RUNNER_TEMP "playitd.log"
+          if (Test-Path -LiteralPath $sourceLog) {
+            Copy-Item -LiteralPath $sourceLog -Destination $targetLog -Force
+            Write-Host "Copied Playit daemon log for troubleshooting."
+          } else {
+            Write-Warning "Playit daemon log was not found at the expected portable-mode path."
+          }
+
       - name: Upload Playit log for troubleshooting
         if: always()
         uses: actions/upload-artifact@v4
@@ -111,6 +124,6 @@ jobs:
           path: |
             ${{ runner.temp }}/playit-agent.log
             ${{ runner.temp }}/playit-agent-error.log
-            ${{ env.LOCALAPPDATA }}/playit_gg/logs/playitd.log
+            ${{ runner.temp }}/playitd.log
           if-no-files-found: ignore
           retention-days: 7
