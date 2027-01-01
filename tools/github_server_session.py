@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import time
 import zipfile
@@ -16,6 +17,7 @@ BACKUP_NAME = "CreateSMP-world-backup.zip"
 FOLDER_ID = os.environ["GDRIVE_FOLDER_ID"]
 TOKEN_JSON = os.environ["GDRIVE_TOKEN_JSON"]
 SESSION_SECONDS = 5 * 60 * 60 + 30 * 60  # 5 hours 30 minutes
+VOICE_HOST = os.environ.get("PLAYIT_VOICE_HOST", "").strip()
 
 
 def drive_service():
@@ -89,6 +91,49 @@ def backup_world(service):
     print("World backup uploaded to Google Drive.")
 
 
+
+def configure_voicechat():
+    if not VOICE_HOST:
+        print("PLAYIT_VOICE_HOST is not set; leaving Simple Voice Chat host unchanged.")
+        return
+
+    config_dir = SERVER / "config" / "voicechat"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    config_path = config_dir / "voicechat-server.properties"
+
+    content = config_path.read_text(encoding="utf-8") if config_path.exists() else ""
+
+    def set_property(text, key, value):
+        line = f"{key}={value}"
+        pattern = re.compile(rf"(?m)^\\s*{re.escape(key)}\\s*=.*$")
+        if pattern.search(text):
+            return pattern.sub(lambda _match: line, text, count=1)
+        if text and not text.endswith("\\n"):
+            text += "\\n"
+        return text + line + "\\n"
+
+    # Simple Voice Chat listens locally on UDP 24454. Playit exposes the
+    # public endpoint separately, so only voice_host uses the public port.
+    content = set_property(content, "port", "24454")
+    content = set_property(content, "bind_address", "")
+    content = set_property(content, "voice_host", VOICE_HOST)
+    config_path.write_text(content, encoding="utf-8")
+
+    voicechat_mods = [
+        path for path in (SERVER / "mods").glob("*.jar")
+        if "voicechat" in path.name.lower()
+    ]
+    if voicechat_mods:
+        print("Simple Voice Chat server mod detected.")
+    else:
+        print(
+            "WARNING: No Simple Voice Chat JAR was found in the server mods folder. "
+            "The public voice endpoint was written, but voice chat will not work "
+            "until the mod is installed on the server."
+        )
+    print(f"Simple Voice Chat public endpoint configured: {VOICE_HOST}")
+
+
 def main():
     service = drive_service()
     restore_world(service)
@@ -106,6 +151,7 @@ def main():
         encoding="ascii",
     )
     print("Minecraft EULA acceptance file created.")
+    configure_voicechat()
 
     log = ROOT / "minecraft-server.log"
     with log.open("w", encoding="utf-8") as output:
