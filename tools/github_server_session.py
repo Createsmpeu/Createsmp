@@ -105,12 +105,12 @@ def configure_voicechat():
 
     def set_property(text, key, value):
         line = f"{key}={value}"
-        pattern = re.compile(rf"(?m)^\\s*{re.escape(key)}\\s*=.*$")
+        pattern = re.compile(rf"(?m)^\s*{re.escape(key)}\s*=.*$")
         if pattern.search(text):
             return pattern.sub(lambda _match: line, text, count=1)
-        if text and not text.endswith("\\n"):
-            text += "\\n"
-        return text + line + "\\n"
+        if text and not text.endswith("\n"):
+            text += "\n"
+        return text + line + "\n"
 
     # Simple Voice Chat listens locally on UDP 24454. Playit exposes the
     # public endpoint separately, so only voice_host uses the public port.
