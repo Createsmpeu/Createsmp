@@ -1,4 +1,4 @@
-name: Create SMP - 6 hour server session and Google Drive backup
+name: Create SMP - 5.5 hour server session and Google Drive backup
 
 on:
   workflow_dispatch:
