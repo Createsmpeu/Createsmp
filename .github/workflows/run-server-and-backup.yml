@@ -74,10 +74,11 @@ jobs:
           }
           Write-Host "Playit agent process started (PID: $($playitProcess.Id))."
 
-      - name: Restore, run for six hours, and back up world
+      - name: Restore, run for five and a half hours, and back up world
         env:
           GDRIVE_TOKEN_JSON: ${{ secrets.GDRIVE_TOKEN_JSON }}
           GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          PLAYIT_VOICE_HOST: sincerely-lacking.tun.ply.gg:29450
         run: python tools/github_server_session.py
 
       - name: Upload server log for troubleshooting
