@@ -40,7 +40,8 @@ jobs:
         env:
           PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
         run: |
-          $secret = $env:PLAYIT_SECRET.Trim()
+          [string]$secret = $env:PLAYIT_SECRET
+          $secret = $secret.Trim()
           if ([string]::IsNullOrWhiteSpace($secret)) {
             throw "GitHub Actions secret PLAYIT_SECRET is missing. Add the fresh Playit agent SECRET_KEY under Settings > Secrets and variables > Actions."
           }
