@@ -6,7 +6,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from google.oauth2 import service_account
+from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 
@@ -14,13 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "tools" / "CreateSMP-Server-Pack"
 BACKUP_NAME = "CreateSMP-world-backup.zip"
 FOLDER_ID = os.environ["GDRIVE_FOLDER_ID"]
-CREDS_JSON = os.environ["GDRIVE_SERVICE_ACCOUNT_JSON"]
+TOKEN_JSON = os.environ["GDRIVE_TOKEN_JSON"]
 SESSION_SECONDS = 5 * 60  # Temporary five-minute startup and backup test
 
 
 def drive_service():
-    info = json.loads(CREDS_JSON)
-    creds = service_account.Credentials.from_service_account_info(
+    info = json.loads(TOKEN_JSON)
+    creds = Credentials.from_authorized_user_info(
         info, scopes=["https://www.googleapis.com/auth/drive"]
     )
     return build("drive", "v3", credentials=creds, cache_discovery=False)
