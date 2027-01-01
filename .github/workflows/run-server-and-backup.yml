@@ -67,12 +67,25 @@ jobs:
           $stdoutLog = Join-Path $env:RUNNER_TEMP "playit-agent.log"
           $stderrLog = Join-Path $env:RUNNER_TEMP "playit-agent-error.log"
           $playitProcess = Start-Process -FilePath $playitExe -ArgumentList "--stdout" -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
-          Start-Sleep -Seconds 10
+          Start-Sleep -Seconds 20
+          $playitProcess.Refresh()
           if ($playitProcess.HasExited) {
             if (Test-Path $stderrLog) { Get-Content $stderrLog }
+            if (Test-Path $stdoutLog) { Get-Content $stdoutLog -Tail 80 }
             throw "Playit agent exited during startup. Check the Playit secret and log."
           }
-          Write-Host "Playit agent process started (PID: $($playitProcess.Id))."
+          Write-Host "Playit agent process is still running (PID: $($playitProcess.Id))."
+
+          Write-Host "----- Playit CLI output -----"
+          if (Test-Path $stdoutLog) { Get-Content $stdoutLog -Tail 80 } else { Write-Host "No Playit CLI output file yet." }
+
+          $daemonLog = Join-Path $playitDir "logs\playitd.log"
+          Write-Host "----- Playit daemon log -----"
+          if (Test-Path $daemonLog) {
+            Get-Content -LiteralPath $daemonLog -Tail 80
+          } else {
+            Write-Warning "Playit daemon log was not created at the expected portable-mode path."
+          }
 
       - name: Restore, run for five and a half hours, and back up world
         env:
@@ -98,5 +111,6 @@ jobs:
           path: |
             ${{ runner.temp }}/playit-agent.log
             ${{ runner.temp }}/playit-agent-error.log
+            ${{ env.LOCALAPPDATA }}/playit_gg/logs/playitd.log
           if-no-files-found: ignore
           retention-days: 7
