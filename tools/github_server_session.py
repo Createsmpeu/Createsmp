@@ -84,7 +84,8 @@ def backup_world(service):
             body={"name": BACKUP_NAME, "parents": [FOLDER_ID]},
             media_body=media, fields="id"
         ).execute()
-    archive_path.unlink()
+    # GitHub Actions runners are temporary; leave the local archive for runner cleanup.
+    # On Windows the upload object may still hold the file open here.
     print("World backup uploaded to Google Drive.")
 
 
