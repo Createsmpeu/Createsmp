@@ -35,7 +35,7 @@ jobs:
       - name: Install Google Drive libraries
         run: python -m pip install google-api-python-client google-auth
 
-      - name: Start Playit agent
+      - name: Start Playit agent (Docker-compatible daemon)
         shell: pwsh
         env:
           PLAYIT_SECRET: ${{ secrets.PLAYIT_SECRET }}
@@ -43,48 +43,46 @@ jobs:
           [string]$secret = $env:PLAYIT_SECRET
           $secret = $secret.Trim()
           if ([string]::IsNullOrWhiteSpace($secret)) {
-            throw "GitHub Actions secret PLAYIT_SECRET is missing. Add the fresh Playit agent SECRET_KEY under Settings > Secrets and variables > Actions."
+            throw "GitHub Actions secret PLAYIT_SECRET is missing. Add the current Playit agent SECRET_KEY."
           }
           if ($secret -notmatch '^[0-9a-fA-F]+$') {
-            throw "PLAYIT_SECRET does not look like a valid Playit secret key. Check the secret without sharing it."
+            throw "PLAYIT_SECRET format is invalid. Check the GitHub secret without sharing it."
           }
 
-          $playitDir = Join-Path $env:LOCALAPPDATA "playit_gg"
-          New-Item -ItemType Directory -Path $playitDir -Force | Out-Null
-          $secretFile = Join-Path $playitDir "playit.toml"
-          Set-Content -LiteralPath $secretFile -Value $secret -NoNewline -Encoding ascii
-
-          $playitExe = Join-Path $env:RUNNER_TEMP "playit-windows-x86_64-signed.exe"
-          $playitUrl = "https://github.com/playit-cloud/playit-agent/releases/download/v2.1.1/playit-windows-x86_64-signed.exe"
+          $playitExe = Join-Path $env:RUNNER_TEMP "playitd-windows-x86_64-signed.exe"
+          $playitUrl = "https://github.com/playit-cloud/playit-agent/releases/download/v2.1.1/playitd-windows-x86_64-signed.exe"
           Invoke-WebRequest -Uri $playitUrl -OutFile $playitExe
 
-          $expectedHash = "73839708c9d901dadc34689926cdefb5a32b7d4520110d37b037680eee5c94fc"
+          $expectedHash = "7b39d362b045b929e93c52a389172bfc0f323c4e0578255854391a9478d0b636"
           $actualHash = (Get-FileHash -LiteralPath $playitExe -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualHash -ne $expectedHash) {
-            throw "Playit download SHA256 verification failed."
+            throw "Playit daemon download SHA256 verification failed."
           }
 
+          $secretFile = Join-Path $env:RUNNER_TEMP "playit-secret.toml"
+          Set-Content -LiteralPath $secretFile -Value $secret -NoNewline -Encoding ascii
+
+          $daemonLog = Join-Path $env:RUNNER_TEMP "playitd.log"
           $stdoutLog = Join-Path $env:RUNNER_TEMP "playit-agent.log"
           $stderrLog = Join-Path $env:RUNNER_TEMP "playit-agent-error.log"
-          $playitProcess = Start-Process -FilePath $playitExe -ArgumentList "--stdout" -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          $playitProcess = Start-Process -FilePath $playitExe -ArgumentList @("--secret-path", $secretFile, "--platform-docker", "--log-path", $daemonLog) -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+
           Start-Sleep -Seconds 20
           $playitProcess.Refresh()
           if ($playitProcess.HasExited) {
-            if (Test-Path $stderrLog) { Get-Content $stderrLog }
-            if (Test-Path $stdoutLog) { Get-Content $stdoutLog -Tail 80 }
-            throw "Playit agent exited during startup. Check the Playit secret and log."
+            Write-Host "Playit daemon process exited during startup."
+            if (Test-Path $stderrLog) { Get-Content $stderrLog -Tail 100 }
+            if (Test-Path $stdoutLog) { Get-Content $stdoutLog -Tail 100 }
+            if (Test-Path $daemonLog) { Get-Content $daemonLog -Tail 100 }
+            throw "Playit daemon stopped during startup. Review the logs above."
           }
-          Write-Host "Playit agent process is still running (PID: $($playitProcess.Id))."
 
-          Write-Host "----- Playit CLI output -----"
-          if (Test-Path $stdoutLog) { Get-Content $stdoutLog -Tail 80 } else { Write-Host "No Playit CLI output file yet." }
-
-          $daemonLog = Join-Path $playitDir "logs\playitd.log"
+          Write-Host "Playit daemon process is running (PID: $($playitProcess.Id))."
           Write-Host "----- Playit daemon log -----"
           if (Test-Path $daemonLog) {
-            Get-Content -LiteralPath $daemonLog -Tail 80
+            Get-Content -LiteralPath $daemonLog -Tail 100
           } else {
-            Write-Warning "Playit daemon log was not created at the expected portable-mode path."
+            Write-Warning "Playit daemon has not written its log file yet."
           }
 
       - name: Restore, run for five and a half hours, and back up world
@@ -103,17 +101,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Copy Playit daemon log
+      - name: Check Playit daemon log
         if: always()
         shell: pwsh
         run: |
-          $sourceLog = Join-Path $env:LOCALAPPDATA "playit_gg\logs\playitd.log"
-          $targetLog = Join-Path $env:RUNNER_TEMP "playitd.log"
-          if (Test-Path -LiteralPath $sourceLog) {
-            Copy-Item -LiteralPath $sourceLog -Destination $targetLog -Force
-            Write-Host "Copied Playit daemon log for troubleshooting."
+          $daemonLog = Join-Path $env:RUNNER_TEMP "playitd.log"
+          if (Test-Path -LiteralPath $daemonLog) {
+            Get-Content -LiteralPath $daemonLog -Tail 150
           } else {
-            Write-Warning "Playit daemon log was not found at the expected portable-mode path."
+            Write-Warning "Playit daemon log was not created."
           }
 
       - name: Upload Playit log for troubleshooting
