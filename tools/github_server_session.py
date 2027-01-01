@@ -15,7 +15,7 @@ SERVER = ROOT / "tools" / "CreateSMP-Server-Pack"
 BACKUP_NAME = "CreateSMP-world-backup.zip"
 FOLDER_ID = os.environ["GDRIVE_FOLDER_ID"]
 TOKEN_JSON = os.environ["GDRIVE_TOKEN_JSON"]
-SESSION_SECONDS = 5 * 60  # Temporary five-minute startup and backup test
+SESSION_SECONDS = 5 * 60 * 60 + 30 * 60  # 5 hours 30 minutes
 
 
 def drive_service():
