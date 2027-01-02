@@ -158,7 +158,7 @@ call run.bat nogui
 motd=Create SMP
 server-port=25565
 server-ip=
-online-mode=true
+online-mode=false
 white-list=true
 max-players=10
 view-distance=8
